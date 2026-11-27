@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HotelPlus</title>
+<title>INNBOT</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#08163d">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="HotelPlus">
+<meta name="apple-mobile-web-app-title" content="INNBOT">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -169,7 +169,7 @@ form.f{display:flex;flex-direction:column;gap:10px}
 <div class="app">
   <header class="top" id="top"></header>
   <main id="main"></main>
-  <div class="sig" id="sig">HotelPlus · By-Hkn</div>
+  <div class="sig" id="sig">INNBOT · By-Hkn</div>
 </div>
 <div id="overlay"></div>
 <script src="vendor/capacitor.js"></script>
@@ -179,8 +179,8 @@ form.f{display:flex;flex-direction:column;gap:10px}
 <script src="firebase-config.js"></script>
 <script>
 /* ======================= AYARLAR (buradan değiştirilebilir) ======================= */
-const APP_ADI = "HotelPlus";
-const APP_VERSION = 26;   // her yayında 1 artırılır; telefonlarda "Güncelle" bunu karşılaştırır
+const APP_ADI = "INNBOT";
+const APP_VERSION = 27;   // her yayında 1 artırılır; telefonlarda "Güncelle" bunu karşılaştırır
 const WEB_ADRES = "https://hotelplus.github.io/";
 const OTEL_ADI = "Otel";
 const VARSAYILAN_DEPARTMANLAR = ["Yönetim","Bilgi İşlem (IT)","İnsan Kaynakları","Resepsiyon","Kat Hizmetleri","Çamaşırhane","Teknik Servis","Mutfak","Restoran","Bulaşıkhane","Yiyecek & İçecek","Satın Alma","Spa","Güvenlik","Muhasebe","Satış & Rezervasyon","Animasyon","Diğer"];
@@ -529,13 +529,13 @@ async function init(){
 }
 const licDaysLeft = () => LIS && LIS.bitis ? Math.ceil((LIS.bitis - Date.now()) / 864e5) : 0;
 const licLocked = () => !LIS || LIS.durum !== "aktif" || !(LIS.bitis > Date.now());
-const SATICI = {ad:"HotelPlus", tel:"", mail:"hotelplusdestek@gmail.com"};
+const SATICI = {ad:"INNBOT", tel:"", mail:"hotelplusdestek@gmail.com"};
 const TEMALAR = [["light","Açık","linear-gradient(120deg,#08163d,#1d48b8)","#f3f4f8"],["turkuaz","Turkuaz","linear-gradient(120deg,#05363b,#12a19c)","#eef6f6"],["dark","Koyu","linear-gradient(120deg,#08163d,#1d48b8)","#121118"]];
 function setTema(t){ document.documentElement.dataset.theme = t; try { localStorage.setItem("hp_tema", t); } catch(e){} const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "turkuaz" ? "#05363b" : "#08163d"; }
 function temaHtml(){ const cur = document.documentElement.dataset.theme || "light"; return `<b>Görünüm</b><div class="tema">${TEMALAR.map(([k,l,g,b]) => `<button type="button" data-tema="${k}" class="${cur===k?"on":""}"><i style="background:${g};border-bottom:10px solid ${b}"></i>${l}</button>`).join("")}</div>`; }
 function bindTema(){ document.querySelectorAll("[data-tema]").forEach(b => b.onclick = () => { setTema(b.dataset.tema); document.querySelectorAll("[data-tema]").forEach(x => x.classList.toggle("on", x === b)); }); }
 const destekGorur = () => mode !== "demo" && (isGM() || myDept() === IT);
-function updateSig(){ const el = document.getElementById("sig"); if (!el) return; el.innerHTML = `HotelPlus · By-Hkn` + ((mode === "vendor") ? "" : (member && destekGorur()) ? `<br>Destek: <a href="mailto:${SATICI.mail}">${SATICI.mail}</a>` : ""); }
+function updateSig(){ const el = document.getElementById("sig"); if (!el) return; el.innerHTML = `INNBOT · By-Hkn` + ((mode === "vendor") ? "" : (member && destekGorur()) ? `<br>Destek: <a href="mailto:${SATICI.mail}">${SATICI.mail}</a>` : ""); }
 
 
 const YKEY = "hp_yetkili";
@@ -722,7 +722,7 @@ function forgotSheet(){
         if (!lg.exists && /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(tel)){ try { await firebase.auth().sendPasswordResetEmail(tel); } catch(x){} closeSheet(); toast("Bu e-postaya kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi. Spam klasörüne de bak."); return; }
         if (!lg.exists || !lg.data().otel){ $("#fE").innerHTML = `<div class="banner">Bu kullanıcı adı ya da telefonla kayıtlı hesap bulunamadı.</div>`; return; }
         await FS.collection("oteller").doc(lg.data().otel).collection("sifreTalepleri").doc(tel).set({tel, zaman:Date.now()});
-        if (lg.data().yonetici){ try { await FS.collection("destekTalepleri").doc(tel).set({otel:lg.data().otel, kullanici:tel, tur:lg.data().yonetici, zaman:Date.now()}); } catch(x){} closeSheet(); toast("Talebin HotelPlus destek ekibine iletildi. Yeni şifren sana iletilecek."); return; }
+        if (lg.data().yonetici){ try { await FS.collection("destekTalepleri").doc(tel).set({otel:lg.data().otel, kullanici:tel, tur:lg.data().yonetici, zaman:Date.now()}); } catch(x){} closeSheet(); toast("Talebin INNBOT destek ekibine iletildi. Yeni şifren sana iletilecek."); return; }
         closeSheet(); toast("Talebin müdürüne iletildi."); }
       catch(er){ $("#fE").innerHTML = `<div class="banner">${esc(authMsg(er))}</div>`; } };
   });
@@ -771,7 +771,7 @@ function accountMenu(){
   sheet(esc(m ? m.ad : isAdmin() ? "Genel Müdür" : "Hesabım"), `
     <div class="muted">${esc(ROLLER[myRol()])}${myDept()?" · "+esc(myDept()):""}${m&&m.tel?" · "+esc(fmtTel(m.tel)):""}</div>
     ${m&&m.kullanici?`<div class="muted">Kullanıcı adı: ${esc(m.kullanici)}</div>`:""}
-    ${destekGorur() ? `<div class="card"><div>HotelPlus destek</div><a href="mailto:${SATICI.mail}"><b>${SATICI.mail}</b></a></div>` : ""}
+    ${destekGorur() ? `<div class="card"><div>INNBOT destek</div><a href="mailto:${SATICI.mail}"><b>${SATICI.mail}</b></a></div>` : ""}
     ${temaHtml()}
     <div class="hint">Uygulama sürümü: 1.0.${APP_VERSION} · By-Hkn</div>
     ${mode!=="demo"&&isGM()?`<button class="btn block" id="amPw">Şifremi değiştir</button>`:""}
@@ -832,10 +832,10 @@ async function giveAccess(st, pw, kullanici){
   for (const k of [st.tel, kullanici, st.kullanici]) if (k) { try { await col("sifreTalepleri").doc(k).delete(); } catch(e){} }
   logOp("şifre verdi", "staff", st.id, st);
 }
-function credMsg(st, kullanici, pw){ return `HotelPlus - otel personel uygulaması\n\nKullanıcı adı: ${kullanici}\nŞifre: ${pw}\n\nUygulamayı indir (Android / iPhone / bilgisayar):\n${WEB_ADRES}indir.html`; }
+function credMsg(st, kullanici, pw){ return `INNBOT - otel personel uygulaması\n\nKullanıcı adı: ${kullanici}\nŞifre: ${pw}\n\nUygulamayı indir (Android / iPhone / bilgisayar):\n${WEB_ADRES}indir.html`; }
 async function shareText(text){
   try {
-    if (isNative() && ShareP){ await ShareP.share({title:"HotelPlus", text, dialogTitle:"Gönder"}); return; }
+    if (isNative() && ShareP){ await ShareP.share({title:"INNBOT", text, dialogTitle:"Gönder"}); return; }
     if (navigator.share){ await navigator.share({text}); return; }
   } catch(e){ if (e && (e.name === "AbortError" || /cancel/i.test(e.message||""))) return; }
   copyText(text);
@@ -1991,7 +1991,7 @@ async function playVoice(id, btn){
 const MAX_SES_SN = 60;
 async function recordVoice(onDone){
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ toast("Bu cihaz sesli mesajı desteklemiyor."); return; }
-  let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio:true}); } catch(e){ toast("Mikrofon izni verilmedi. Telefon ayarlarından HotelPlus'a mikrofon izni ver."); return; }
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio:true}); } catch(e){ toast("Mikrofon izni verilmedi. Telefon ayarlarından INNBOT'a mikrofon izni ver."); return; }
   const mime = ["audio/webm;codecs=opus","audio/mp4","audio/webm","audio/ogg"].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m));
   let rec; try { rec = new MediaRecorder(stream, mime ? {mimeType:mime, audioBitsPerSecond:24000} : {audioBitsPerSecond:24000}); } catch(e){ rec = new MediaRecorder(stream); }
   const chunks = []; let sec = 0, cancelled = false, timer = null;
@@ -2446,11 +2446,11 @@ async function maybeAutoBackup(){
   cleanupFiles();
   try { const cut = Date.now() - 90*864e5; const o = await col("islemler").where("zaman","<",cut).limit(200).get(); for (const d of o.docs) await d.ref.delete(); } catch(e){}
 }
-function fileName(ts){ const d = new Date(ts); return `HotelPlus-yedek-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`; }
+function fileName(ts){ const d = new Date(ts); return `INNBOT-yedek-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`; }
 async function shareFile(name, text){
   if (isNative() && FSys && ShareP){
     const w = await FSys.writeFile({path:name, data:text, directory:"CACHE", encoding:"utf8"});
-    await ShareP.share({title:name, text:"HotelPlus yedeği", files:[w.uri], dialogTitle:"Yedeği gönder"});
+    await ShareP.share({title:name, text:"INNBOT yedeği", files:[w.uri], dialogTitle:"Yedeği gönder"});
     return;
   }
   const file = new File([text], name, {type:"application/json"});
@@ -2470,7 +2470,7 @@ VIEWS.yedek = {
   bind(){
     document.querySelectorAll("[data-y]").forEach(btn => btn.onclick = async () => {
       const b = S.yedekler.find(x => x.id === btn.dataset.id); if (!b) return;
-      if (btn.dataset.y === "send"){ btn.disabled = true; btn.textContent = "Hazırlanıyor…"; try { const data = await readBackup(b); await shareFile(fileName(b.zaman), JSON.stringify({uygulama:"HotelPlus", surum:APP_VERSION, zaman:b.zaman, veriler:data}, null, 1)); } catch(e){ toast("Yedek hazırlanamadı."); } btn.disabled = false; btn.textContent = "Gönder / indir"; }
+      if (btn.dataset.y === "send"){ btn.disabled = true; btn.textContent = "Hazırlanıyor…"; try { const data = await readBackup(b); await shareFile(fileName(b.zaman), JSON.stringify({uygulama:"INNBOT", surum:APP_VERSION, zaman:b.zaman, veriler:data}, null, 1)); } catch(e){ toast("Yedek hazırlanamadı."); } btn.disabled = false; btn.textContent = "Gönder / indir"; }
       if (btn.dataset.y === "del") confirmSheet("Bu yedek silinsin mi?", async () => { try { await deleteBackup(b); toast("Yedek silindi."); } catch(e){ handleErr(e); } }, "Sil");
       if (btn.dataset.y === "restore") confirmSheet(`${fmtD(b.zaman)} ${fmtT(b.zaman)} yedeği geri yüklensin mi? Yedekteki kayıtlar geri gelir ve aynı kayıtların şimdiki hâlinin üzerine yazılır. Yedekten sonra eklenen kayıtlar silinmez.`, () => restoreBackup(b), "Geri yükle");
     });
@@ -2619,7 +2619,7 @@ function initNative(){
     AppP = capacitorExports.registerPlugin("App");
     FSys = capacitorExports.registerPlugin("Filesystem");
     ShareP = capacitorExports.registerPlugin("Share");
-    LN.createChannel({id:"hotelplus", name:"HotelPlus bildirimleri", description:"Görev, gecikme ve sohbet", importance:5, visibility:1, sound:"dit.wav", vibration:true, lights:true, lightColor:"#D9A426"}).catch(()=>{});
+    LN.createChannel({id:"hotelplus", name:"INNBOT bildirimleri", description:"Görev, gecikme ve sohbet", importance:5, visibility:1, sound:"dit.wav", vibration:true, lights:true, lightColor:"#D9A426"}).catch(()=>{});
     AppP.addListener("backButton", () => {
       if ($("#sh")) { if (!sheetLocked) closeSheet(); }
       else if (mode !== "login" && current !== "home") go(backTarget());

@@ -1,6 +1,6 @@
 {
-  "name": "HotelPlus",
-  "short_name": "HotelPlus",
+  "name": "INNBOT",
+  "short_name": "INNBOT",
   "description": "Otel personeli için görev, oda ve misafir yönetimi",
   "start_url": "./",
   "scope": "./",
@@ -10,8 +10,21 @@
   "theme_color": "#08163d",
   "lang": "tr",
   "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
-    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
