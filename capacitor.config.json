@@ -1,0 +1,14 @@
+{
+  "appId": "com.konukekip.app",
+  "appName": "INNBOT",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "adjustMarginsForEdgeToEdge": "force"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#D9A426"
+    }
+  }
+}

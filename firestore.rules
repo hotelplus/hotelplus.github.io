@@ -1,0 +1,180 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    // Uygulama sahibi (lisans satıcısı)
+    function isAdmin() { return signedIn() && (request.auth.uid in ['kXAerL2by7dm4hQVSaOVApu2PB53', 'DiyOdFsJH9cF30rjDAznk2WjJr53'] || exists(/databases/$(database)/documents/saticilar/$(request.auth.uid))); }
+    function hasMember() { return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid)); }
+    function me() { return get(/databases/$(database)/documents/members/$(request.auth.uid)).data; }
+    function lic(o) { return get(/databases/$(database)/documents/oteller/$(o)).data; }
+
+    // Otel içi yetkiler
+    function inH(o) { return hasMember() && me().otel == o; }
+    function licOk(o) { return lic(o).durum == 'aktif' && lic(o).bitis > request.time.toMillis(); }
+    function W(o) { return inH(o) && licOk(o); }
+    function setup(o) { return isAdmin() && lic(o).kurulum == true; }
+    function gm(o) { return inH(o) && me().rol == 'gm'; }
+    function it(o) { return inH(o) && me().dept == 'Bilgi İşlem (IT)'; }
+    function hr(o) { return it(o) || (inH(o) && me().rol in ['gm', 'mudur'] && me().dept == 'İnsan Kaynakları'); }
+    function mgr(o) { return gm(o) || it(o) || (inH(o) && me().rol == 'mudur'); }
+    function high(o) { return gm(o) || hr(o); }
+    function managesDept(o, d) { return high(o) || (inH(o) && me().rol == 'mudur' && me().dept == d); }
+    function rankOk(o, data) { return high(o) || !(data.rol in ['gm', 'mudur']); }
+    function noTel(o) { return !('tel' in request.resource.data) || gm(o); }
+    function myTask(o, d) { return gm(o) || d.dept == me().dept || d.atanan == me().staffId || d.olusturan == me().staffId; }
+    function canThread(o, t) {
+      return (t.tur == 'dept' && (gm(o) || me().dept == t.dept))
+        || (t.tur in ['dm', 'grup'] && me().staffId in t.uyeler);
+    }
+    function sameHotelWrite() { return hasMember() && request.resource.data.otel == me().otel && W(me().otel); }
+
+    // Hesap kayıtları (genel)
+    match /members/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || (hasMember() && resource.data.otel == me().otel && mgr(me().otel)));
+      allow create: if isAdmin() || (sameHotelWrite() && managesDept(me().otel, request.resource.data.dept) && rankOk(me().otel, request.resource.data));
+      allow update: if isAdmin()
+        || (sameHotelWrite() && resource.data.otel == me().otel && managesDept(me().otel, request.resource.data.dept) && managesDept(me().otel, resource.data.dept) && rankOk(me().otel, request.resource.data))
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sifreDegistir', 'geciciSifre'])
+            && request.resource.data.sifreDegistir == false);
+      allow delete: if isAdmin() || (hasMember() && resource.data.otel == me().otel && W(me().otel) && managesDept(me().otel, resource.data.dept) && rankOk(me().otel, resource.data));
+    }
+    // Kullanıcı adı / telefonla giriş eşleştirmesi (tek tek okunur, listelenemez)
+    match /logins/{key} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAdmin() || (sameHotelWrite() && mgr(me().otel));
+      allow update: if isAdmin() || (sameHotelWrite() && mgr(me().otel) && resource.data.otel == me().otel);
+      allow delete: if isAdmin() || (hasMember() && mgr(me().otel) && resource.data.otel == me().otel);
+    }
+
+    // Otel IT / genel müdürünün şifre talepleri: sadece lisans sahibi görür
+    match /destekTalepleri/{key} {
+      allow create, update: if request.resource.data.keys().hasOnly(['otel', 'kullanici', 'tur', 'zaman'])
+        && request.resource.data.kullanici == key && request.resource.data.tur in ['it', 'gm']
+        && exists(/databases/$(database)/documents/logins/$(key))
+        && get(/databases/$(database)/documents/logins/$(key)).data.yonetici == request.resource.data.tur;
+      allow read, delete: if isAdmin();
+    }
+
+    // Lisans sahibinin tanımlı cihazları (yalnızca konsoldan eklenir)
+    match /saticilar/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list, create, delete: if isAdmin();
+      allow update: if false;
+    }
+    // Yeni cihazın lisans girişi talebi: lisans sahibi panelden onaylar
+    match /cihazTalepleri/{uid} {
+      allow create, update: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['zaman', 'cihaz']);
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list, delete: if isAdmin();
+    }
+
+    // Lisans sahibinin otellere verdiği IT / genel müdür şifreleri (yalnızca lisans sahibi)
+    match /saticiSifreler/{o} {
+      allow read, write: if isAdmin();
+    }
+
+    // Eski tek otelli veri: sadece taşıma için uygulama sahibi okuyabilir
+    match /{coll}/{id} {
+      allow read: if isAdmin() && !(coll in ['oteller', 'members', 'logins', 'destekTalepleri', 'saticilar', 'cihazTalepleri', 'saticiSifreler']);
+    }
+    match /{coll}/{id}/{sub}/{p} {
+      allow read: if isAdmin() && coll in ['yedekler', 'dosyalar', 'sohbetler'];
+    }
+
+    // OTELLER: lisans kaydı + otelin tüm verisi
+    match /oteller/{o} {
+      // Satıcı yalnızca lisans kaydını görür ve yönetir
+      allow read: if isAdmin() || inH(o);
+      allow write: if isAdmin();
+
+      // Kurulum sırasında (otel açma, genel müdür şifresi) satıcı yalnızca yazabilir, okuyamaz
+      match /{rest=**} {
+        allow write: if setup(o);
+      }
+
+      match /staff/{id} {
+        allow read: if inH(o);
+        allow create: if W(o) && managesDept(o, request.resource.data.dept) && rankOk(o, request.resource.data) && noTel(o);
+        allow update: if W(o) && managesDept(o, request.resource.data.dept) && managesDept(o, resource.data.dept) && rankOk(o, request.resource.data) && rankOk(o, resource.data) && noTel(o);
+        allow delete: if W(o) && managesDept(o, resource.data.dept) && rankOk(o, resource.data);
+      }
+      match /staffTel/{id} {
+        allow read: if mgr(o) || (inH(o) && me().staffId == id);
+        allow write: if W(o) && mgr(o);
+      }
+      match /guests/{id} {
+        allow read: if inH(o);
+        allow create, update: if W(o) && noTel(o);
+        allow delete: if W(o) && mgr(o);
+      }
+      match /guestTel/{id} {
+        allow read: if mgr(o) || (inH(o) && me().dept == 'Resepsiyon');
+        allow create, update: if W(o);
+        allow delete: if W(o) && mgr(o);
+      }
+      match /tasks/{id} {
+        allow read: if inH(o) && myTask(o, resource.data);
+        allow create: if W(o);
+        allow update: if W(o) && myTask(o, resource.data);
+        allow delete: if W(o) && mgr(o) && (gm(o) || resource.data.dept == me().dept);
+      }
+      match /basvurular/{uid} {
+        allow read, delete: if mgr(o);
+      }
+      match /sifreTalepleri/{tel} {
+        allow create, update: if request.resource.data.keys().hasOnly(['tel', 'zaman']) && request.resource.data.tel == tel;
+        allow read, delete: if mgr(o);
+      }
+      match /islemler/{id} {
+        allow create: if W(o);
+        allow read, delete: if gm(o);
+      }
+      match /yedekler/{id} {
+        allow read: if mgr(o);
+        allow create: if W(o) && mgr(o);
+        allow delete: if W(o) && gm(o);
+        match /parca/{p} {
+          allow read: if mgr(o);
+          allow create: if W(o) && mgr(o);
+          allow delete: if W(o) && gm(o);
+        }
+      }
+      match /ayarlar/{id} {
+        allow read: if inH(o);
+        allow write: if W(o) && (gm(o) || it(o));
+      }
+      match /dosyalar/{id} {
+        allow read: if inH(o);
+        allow create: if W(o);
+        allow delete: if W(o) && mgr(o);
+        match /parca/{p} {
+          allow read: if inH(o);
+          allow create: if W(o);
+          allow delete: if W(o) && mgr(o);
+        }
+      }
+      match /sohbetler/{tid} {
+        allow read: if inH(o) && canThread(o, resource.data);
+        allow create: if W(o) && canThread(o, request.resource.data);
+        allow update: if W(o) && canThread(o, resource.data)
+          && request.resource.data.tur == resource.data.tur
+          && (!('uyeler' in resource.data) || request.resource.data.uyeler == resource.data.uyeler);
+        allow delete: if W(o) && gm(o);
+        match /mesajlar/{m} {
+          allow read: if inH(o) && canThread(o, get(/databases/$(database)/documents/oteller/$(o)/sohbetler/$(tid)).data);
+          allow create: if W(o) && canThread(o, get(/databases/$(database)/documents/oteller/$(o)/sohbetler/$(tid)).data) && request.resource.data.kim == me().staffId;
+          allow delete: if W(o) && gm(o);
+        }
+      }
+      // Odalar, rezervasyon, sohbet, mesai, şikayet, kayıp eşya vb.
+      match /{coll}/{id} {
+        allow read: if inH(o) && !(coll in ['staff', 'staffTel', 'guests', 'guestTel', 'tasks', 'basvurular', 'sifreTalepleri', 'islemler', 'yedekler', 'ayarlar', 'dosyalar', 'sohbetler']);
+        allow create, update: if W(o) && !(coll in ['staff', 'staffTel', 'guests', 'guestTel', 'tasks', 'basvurular', 'sifreTalepleri', 'islemler', 'yedekler', 'ayarlar', 'dosyalar', 'sohbetler']);
+        allow delete: if W(o) && mgr(o) && !(coll in ['staff', 'staffTel', 'guests', 'guestTel', 'tasks', 'basvurular', 'sifreTalepleri', 'islemler', 'yedekler', 'ayarlar', 'dosyalar', 'sohbetler']);
+      }
+    }
+  }
+}
