@@ -104,7 +104,11 @@ a.btn{color:var(--ink);text-align:center}
 .tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tab .cnt{margin-left:4px;opacity:.7}
 form.f{display:flex;flex-direction:column;gap:10px}
-.fld{display:flex;flex-direction:column;gap:4px}
+.fld{display:flex;flex-direction:column;gap:4px;position:relative}
+.rpick{position:absolute;left:0;right:0;top:100%;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:230px;overflow:auto;margin-top:2px}
+.rpick button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-size:14px}
+.rpick button:last-child{border-bottom:0}.rpick small{color:var(--muted)}
+.fld input.hata{border-color:var(--bad)}.fhata{color:var(--bad);font-size:12px;font-weight:600}
 .fld label{font-size:12px;font-weight:700;color:var(--muted)}
 .fld input,.fld select,.fld textarea{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 11px;width:100%;min-height:42px}
 .fld textarea{min-height:70px;resize:vertical}
@@ -180,7 +184,7 @@ form.f{display:flex;flex-direction:column;gap:10px}
 <script>
 /* ======================= AYARLAR (buradan değiştirilebilir) ======================= */
 const APP_ADI = "INNBOT";
-const APP_VERSION = 27;   // her yayında 1 artırılır; telefonlarda "Güncelle" bunu karşılaştırır
+const APP_VERSION = 28;   // her yayında 1 artırılır; telefonlarda "Güncelle" bunu karşılaştırır
 const WEB_ADRES = "https://hotelplus.github.io/";
 const OTEL_ADI = "Otel";
 const VARSAYILAN_DEPARTMANLAR = ["Yönetim","Bilgi İşlem (IT)","İnsan Kaynakları","Resepsiyon","Kat Hizmetleri","Çamaşırhane","Teknik Servis","Mutfak","Restoran","Bulaşıkhane","Yiyecek & İçecek","Satın Alma","Spa","Güvenlik","Muhasebe","Satış & Rezervasyon","Animasyon","Diğer"];
@@ -1045,11 +1049,13 @@ VIEWS.yeni = {
     });
     newVarlik = (prefill && prefill.varlikId) || "";
     if (prefill){ if (prefill.konum) $("#fKonum").value = prefill.konum; if (prefill.gorev) $("#fGorev").value = prefill.gorev; if (prefill.aciklama) $("#fAcik").value = prefill.aciklama; if (prefill.dept){ $("#fDept").value = prefill.dept; fillStaff(); } if (prefill.tur){ newTur = prefill.tur; } prefill = null; }
-    bindAttachPicker();
+    bindAttachPicker(); roomPicker("#fKonum", {prefix:true, yerler:true, serbest:true});
     $("#tf").onsubmit = async e => {
       e.preventDefault();
       const ad = $("#fGorev").value.trim(); let konum = $("#fKonum").value.trim();
       if (!ad || !konum){ toast("Konu ve oda/yer zorunlu."); return; }
+      if (!$("#fKonum").odaKontrol()) return;
+      if (odaNo(konum) !== null) konum = "Oda " + odaNo(konum);
       const tid = "t" + uid8();
       const gb = $("#tGo"); gb.disabled = true;
       let ekler = [];
@@ -1198,8 +1204,40 @@ function roomFromText(t){ const m = /(\d{3,5})/.exec(String(t||"")); return m ? 
 const guestById = id => S.guests.find(g=>g.id===id);
 const floorOf = r => r.kat || String(r.no).slice(0,-2) || "-";
 function doluDatalist(){ return `<datalist id="doluOdalar">${S.rooms.filter(r=>r.durum==="dolu").map(r=>`<option value="${esc(r.no)}">${esc((guestById(r.misafir)||{}).ad||"")}</option>`).join("")}</datalist>`; }
+
+/* Oda seçici: yazdıkça o numarayla başlayan odaları gösterir; olmayan odayı kabul etmez */
+const odaNo = v => { const m = String(v||"").trim().match(/^(?:oda\s*)?(\d+)$/i); return m ? m[1] : null; };
+const odaVar = no => S.rooms.some(r => String(r.no) === String(no));
+function roomPicker(sel, opt = {}){
+  const inp = $(sel); if (!inp) return;
+  inp.removeAttribute("list"); inp.setAttribute("autocomplete", "off");
+  const box = document.createElement("div"); box.className = "rpick"; box.hidden = true; inp.parentNode.appendChild(box);
+  const err = document.createElement("div"); err.className = "fhata"; err.hidden = true; inp.parentNode.appendChild(err);
+  const show = () => {
+    const v = inp.value.trim(), q = (odaNo(v) ?? v.replace(/^oda\s*/i, "")).toLocaleLowerCase("tr");
+    inp.classList.remove("hata"); err.hidden = true;
+    const odalar = S.rooms.filter(r => String(r.no).startsWith(q)).sort((a,b) => String(a.no).localeCompare(String(b.no), "tr", {numeric:true})).slice(0, 12)
+      .map(r => ({val: opt.prefix ? "Oda " + r.no : String(r.no), ad: "Oda " + r.no, alt: r.durum === "dolu" ? ((guestById(r.misafir)||{}).ad || "Dolu") : (r.durum === "kirli" ? "Kirli" : "Boş")}));
+    const yerler = opt.yerler && q && !/^\d/.test(q) ? KONUMLAR_GET().filter(k => k.toLocaleLowerCase("tr").startsWith(q)).slice(0, 6).map(k => ({val:k, ad:k, alt:""})) : [];
+    const list = q || opt.bosGoster ? [...odalar, ...yerler] : [];
+    if (!list.length || (list.length === 1 && list[0].val === v)){ box.hidden = true; return; }
+    box.innerHTML = list.map((o,i) => `<button type="button" data-i="${i}"><span>${esc(o.ad)}</span><small>${esc(o.alt)}</small></button>`).join("");
+    box.querySelectorAll("button").forEach(b => b.onmousedown = b.ontouchstart = e => { e.preventDefault(); inp.value = list[+b.dataset.i].val; box.hidden = true; inp.dispatchEvent(new Event("change")); });
+    box.hidden = false;
+  };
+  inp.addEventListener("input", show); inp.addEventListener("focus", show);
+  inp.addEventListener("blur", () => setTimeout(() => box.hidden = true, 150));
+  inp.odaKontrol = () => {
+    const v = inp.value.trim(), no = odaNo(v);
+    if (!S.rooms.length) return true;                       // otelde oda tanımlı değilse kontrol yapma
+    if (opt.serbest && no === null) return true;            // "Lobi" gibi yerlere izin ver
+    if (no !== null && odaVar(no)) return true;
+    inp.classList.add("hata"); err.textContent = no !== null ? `${no} numaralı oda yok. Listeden bir oda seç.` : "Geçerli bir oda numarası yaz."; err.hidden = false; inp.focus();
+    return false;
+  };
+}
 function autoGuest(roomSel, nameSel){
-  const f = () => { const r = S.rooms.find(x=>x.no===$(roomSel).value.trim()); const g = r && guestById(r.misafir); if (g && !$(nameSel).value) $(nameSel).value = g.ad; };
+  const f = () => { const no = odaNo($(roomSel).value); const r = no && S.rooms.find(x=>String(x.no)===no); const g = r && guestById(r.misafir); if (g && !$(nameSel).value) $(nameSel).value = g.ad; };
   $(roomSel).addEventListener("change", f); $(roomSel).addEventListener("input", f);
 }
 let roomFilter = "all";
@@ -1344,12 +1382,12 @@ VIEWS.rez = {
 function rezForm(id){
   const h = svc(id);
   sheet(esc(h.ad), `<form class="f" id="rf">
-    <div class="row2"><div class="fld"><label for="rO">Oda no *</label><input id="rO" required inputmode="numeric" list="doluOdalar">${doluDatalist()}</div><div class="fld"><label for="rM">Misafir adı *</label><input id="rM" required></div></div>
+    <div class="row2"><div class="fld"><label for="rO">Oda no *</label><input id="rO" required inputmode="numeric" placeholder="Oda numarası"></div><div class="fld"><label for="rM">Misafir adı *</label><input id="rM" required></div></div>
     <div class="row2"><div class="fld"><label for="rT2">Tarih</label><input type="date" id="rT2" value="${dayKey(Date.now())}"></div><div class="fld"><label for="rS">Saat</label><input type="time" id="rS" value="16:00"></div></div>
     <div class="row2"><div class="fld"><label for="rK">Kişi</label><input type="number" id="rK" min="1" value="${id==="romantik"?2:1}"></div><div class="fld"><label for="rN">Not</label><input id="rN" placeholder="Özel istek"></div></div>
     <button class="btn go block" type="submit">Rezervasyonu kaydet</button></form>`, () => {
-    autoGuest("#rO", "#rM");
-    $("#rf").onsubmit = async e => { e.preventDefault();
+    roomPicker("#rO"); autoGuest("#rO", "#rM");
+    $("#rf").onsubmit = async e => { e.preventDefault(); if (!$("#rO").odaKontrol()) return;
       await store.add("reservations", {hizmet:id, misafir:$("#rM").value.trim(), oda:$("#rO").value.trim(), tarih:$("#rT2").value, saat:$("#rS").value, kisi:+$("#rK").value||1, not:$("#rN").value.trim(), durum:"bekliyor", olusturma:Date.now(), olusturan:meId||""});
       closeSheet(); toast("Rezervasyon kaydedildi."); };
   });
@@ -1376,10 +1414,10 @@ VIEWS.mesaj = {
   }
 };
 function newGuestMsg(){
-  sheet("Gelen misafir talebini kaydet", `<form class="f" id="gf"><div class="row2"><div class="fld"><label for="gO">Oda no *</label><input id="gO" required inputmode="numeric" list="doluOdalar">${doluDatalist()}</div><div class="fld"><label for="gM">Misafir adı</label><input id="gM"></div></div>
+  sheet("Gelen misafir talebini kaydet", `<form class="f" id="gf"><div class="row2"><div class="fld"><label for="gO">Oda no *</label><input id="gO" required inputmode="numeric" placeholder="Oda numarası"></div><div class="fld"><label for="gM">Misafir adı</label><input id="gM"></div></div>
     <div class="fld"><label for="gT">Mesaj *</label><textarea id="gT" required placeholder="WhatsApp, telefon ya da resepsiyondan gelen talep"></textarea></div><button class="btn go block" type="submit">Kaydet</button></form>`, () => {
-    autoGuest("#gO", "#gM");
-    $("#gf").onsubmit = async e => { e.preventDefault(); await store.add("gmsgs", {oda:$("#gO").value.trim(), misafir:$("#gM").value.trim(), metin:$("#gT").value.trim(), zaman:Date.now(), durum:"yeni", cevap:""}); closeSheet(); };
+    roomPicker("#gO"); autoGuest("#gO", "#gM");
+    $("#gf").onsubmit = async e => { e.preventDefault(); if (!$("#gO").odaKontrol()) return; await store.add("gmsgs", {oda:$("#gO").value.trim(), misafir:$("#gM").value.trim(), metin:$("#gT").value.trim(), zaman:Date.now(), durum:"yeni", cevap:""}); closeSheet(); };
   });
 }
 function replySheet(m){
@@ -1678,15 +1716,15 @@ VIEWS.sikayet = {
 };
 function sikayetSheet(){
   sheet("Misafir şikâyeti", `<form class="f" id="skf">
-    <div class="row2"><div class="fld"><label for="skO">Oda</label><input id="skO" inputmode="numeric" list="doluOdalar">${doluDatalist()}</div><div class="fld"><label for="skM">Misafir</label><input id="skM"></div></div>
+    <div class="row2"><div class="fld"><label for="skO">Oda</label><input id="skO" inputmode="numeric" placeholder="Oda numarası"></div><div class="fld"><label for="skM">Misafir</label><input id="skM"></div></div>
     <div class="fld"><label for="skK">Konu *</label><input id="skK" required placeholder="Örn. Oda temiz değil, gürültü, yemek soğuk"></div>
     <div class="row2"><div class="fld"><label for="skD">Hangi departman?</label><select id="skD">${deptOptions("Resepsiyon")}</select></div><div class="fld"><label for="skS">Çözüm süresi</label><select id="skS">${[15,30,60,120].map(v=>`<option value="${v}" ${v===30?"selected":""}>${v<60?v+" dk":(v/60)+" sa"}</option>`).join("")}</select></div></div>
     <div class="fld"><label for="skT">Ayrıntı</label><textarea id="skT"></textarea></div>
     ${attachPicker()}
     <button class="btn go block" id="skG">Kaydet ve departmana gönder</button></form>`, () => {
-    bindAttachPicker(); autoGuest("#skO", "#skM");
+    bindAttachPicker(); roomPicker("#skO"); autoGuest("#skO", "#skM");
     $("#skK").addEventListener("change", () => { const d = guessDeptFromText($("#skK").value); if (d) $("#skD").value = d; });
-    $("#skf").onsubmit = async e => { e.preventDefault(); const b = $("#skG"); b.disabled = true;
+    $("#skf").onsubmit = async e => { e.preventDefault(); if ($("#skO").value.trim() && !$("#skO").odaKontrol()) return; const b = $("#skG"); b.disabled = true;
       try {
         const sid = "k" + uid8(), tid = "t" + uid8();
         const ekler = mode === "demo" ? [] : await uploadPending("sikayet:" + sid, n => b.textContent = `Fotoğraf yükleniyor ${n}…`);
@@ -1734,7 +1772,8 @@ function kayipSheet(){
     ${attachPicker()}<button class="btn go block" id="kG">Kaydet</button></form>`, () => {
     bindAttachPicker();
     document.querySelectorAll("#keS button").forEach(b => b.onclick = () => { tur = b.dataset.v; document.querySelectorAll("#keS button").forEach(x=>x.classList.toggle("on",x===b)); });
-    $("#kf").onsubmit = async e => { e.preventDefault(); const b = $("#kG"); b.disabled = true;
+    roomPicker("#kY", {prefix:true, yerler:true, serbest:true});
+    $("#kf").onsubmit = async e => { e.preventDefault(); if ($("#kY").value.trim() && !$("#kY").odaKontrol()) return; const b = $("#kG"); b.disabled = true;
       try { const id = "e" + uid8(); const ekler = mode === "demo" ? [] : await uploadPending("kayip:" + id, n => b.textContent = `Fotoğraf yükleniyor ${n}…`);
         await store.set("kayipesya", id, {tur, esya:$("#kE").value.trim(), yer:$("#kY").value.trim(), misafir:$("#kM").value.trim(), aciklama:$("#kA").value.trim(), ekler, durum:"bekliyor", zaman:Date.now(), kim:meId||""});
         closeSheet(); toast("Kaydedildi."); }
